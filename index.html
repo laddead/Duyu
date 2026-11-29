@@ -1300,8 +1300,53 @@ function applyCfg(){
   root.style.setProperty('--dv-accent',CFG.accentColor||'#c18b55');
   root.classList.toggle('dv-compact',CFG.layoutMode==='compact');
   document.body.classList.toggle('dv-effects-off',CFG.effectMode==='off');
-  if(CFG.cursorImage && /^https?:\/\//i.test(CFG.cursorImage)) document.body.style.cursor=`url("${CFG.cursorImage.replace(/["\\]/g,'')}") 16 16, auto`;
-  else document.body.style.cursor='';
+  // Con trỏ ảnh/GIF tùy chỉnh: dùng phần tử IMG nổi để GIF có thể chạy hoạt ảnh.
+  if(!window.__duyuCustomCursorInit){
+    const cursorStyle=document.createElement('style');
+    cursorStyle.id='duyu-custom-cursor-style';
+    cursorStyle.textContent=`
+      @media (hover:hover) and (pointer:fine) {
+        body.dv-custom-cursor, body.dv-custom-cursor * { cursor:none !important; }
+      }
+      #duyu-custom-cursor {
+        position:fixed; left:0; top:0; width:48px; height:48px;
+        object-fit:contain; pointer-events:none; z-index:2147483647;
+        display:none; transform:translate3d(-100px,-100px,0);
+      }
+    `;
+    document.head.appendChild(cursorStyle);
+    const cursorImg=document.createElement('img');
+    cursorImg.id='duyu-custom-cursor';
+    cursorImg.alt='';
+    cursorImg.setAttribute('aria-hidden','true');
+    document.body.appendChild(cursorImg);
+    window.addEventListener('pointermove',e=>{
+      if(!document.body.classList.contains('dv-custom-cursor')) return;
+      cursorImg.style.display='block';
+      cursorImg.style.transform='translate3d('+(e.clientX-14)+'px,'+(e.clientY-14)+'px,0)';
+    },{passive:true});
+    document.addEventListener('pointerleave',()=>{cursorImg.style.display='none'});
+    document.addEventListener('pointerenter',()=>{if(document.body.classList.contains('dv-custom-cursor'))cursorImg.style.display='block'});
+    cursorImg.addEventListener('error',()=>{
+      document.body.classList.remove('dv-custom-cursor');
+      cursorImg.style.display='none';
+      document.body.style.cursor='auto';
+      console.warn('DuyuScript: Không tải được ảnh con trỏ tùy chỉnh.');
+    });
+    window.__duyuCustomCursorInit=true;
+  }
+  const cursorUrl=String(CFG.cursorImage||'').trim();
+  const cursorImg=document.getElementById('duyu-custom-cursor');
+  if(cursorUrl && /^https?:\/\//i.test(cursorUrl)){
+    if(cursorImg.src!==cursorUrl) cursorImg.src=cursorUrl;
+    document.body.classList.add('dv-custom-cursor');
+    document.body.style.cursor='none';
+  }else{
+    cursorImg.removeAttribute('src');
+    cursorImg.style.display='none';
+    document.body.classList.remove('dv-custom-cursor');
+    document.body.style.cursor='';
+  }
   document.body.classList.toggle('dv-no-leaves',CFG.effectMode!=='leaves');
   applyTracks();
 }
